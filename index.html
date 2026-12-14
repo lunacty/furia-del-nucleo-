@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fiebre del Núcleo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #090d16;
+      color: #f8fafc;
+    }
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 480px;
+      margin: 0 auto;
+      background: #090d16;
+      overflow: hidden;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      user-select: none;
+    }
+    .hidden { display: none !important; }
+
+    #hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .stat-pill {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #1e293b;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .icon-btn {
+      pointer-events: auto;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #fff;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .bars {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .bar-wrap {
+      width: 100%;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.15s ease;
+    }
+    .bar-fill.xp { background: #38bdf8; }
+    .bar-fill.fever { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+    .hud-sub {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 4px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .fever-badge { color: #fbbf24; }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 10;
+    }
+    .panel {
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 18px;
+      padding: 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .game-title {
+      font-size: 1.65rem;
+      font-weight: 900;
+      color: #38bdf8;
+    }
+    .subtitle { font-size: 0.85rem; color: #94a3b8; }
+    .danger-text { color: #f43f5e; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .stat-box {
+      background: #1e293b;
+      padding: 10px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .stat-box span { font-size: 0.75rem; color: #94a3b8; }
+    .stat-box strong { font-size: 1.2rem; color: #38bdf8; }
+
+    .row-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.big { padding: 15px; font-size: 1.1rem; }
+    .btn.small { padding: 9px 10px; font-size: 0.85rem; }
+    .btn.primary { background: #0284c7; }
+    .btn.secondary { background: #1e293b; border: 1px solid #334155; }
+    .btn.accent { background: #db2777; }
+    .btn.gold { background: #d97706; }
+    .btn.ghost { background: transparent; color: #94a3b8; }
+
+    .cards-list, .shop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-item, .shop-row {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+    }
+    .card-item { cursor: pointer; flex-direction: column; align-items: flex-start; }
+
+    .skins-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .skin-card {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 10px;
+      cursor: pointer;
+    }
+    .skin-card.equipped { border-color: #38bdf8; }
+    .skin-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      margin: 0 auto 6px;
+    }
+
+    .timer-circle {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 4px solid #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 900;
+      margin: 6px auto;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="stat-pill">❤️ <span id="hudHp">3</span></div>
+        <div class="stat-pill">🌊 Ola <span id="hudWave">1</span></div>
+        <div class="stat-pill">🪙 <span id="hudCoins">0</span></div>
+        <button id="btnPause" class="icon-btn">⏸️</button>
+      </div>
+      <div class="bars">
+        <div class="bar-wrap"><div id="xpBar" class="bar-fill xp"></div></div>
+        <div class="bar-wrap"><div id="feverBar" class="bar-fill fever"></div></div>
+      </div>
+      <div class="hud-sub">
+        <span id="hudScore">0 pts</span>
+        <span id="feverBadge" class="fever-badge hidden">🔥 ¡FIEBRE x2!</span>
+      </div>
+    </div>
+
+    <div id="menuScreen" class="overlay">
+      <div class="panel">
+        <h1 class="game-title">FIEBRE DEL NÚCLEO</h1>
+        <p class="subtitle">Arrastra para moverte y defiende el núcleo.</p>
+        <div class="stats-grid">
+          <div class="stat-box"><span>Récord</span><strong id="menuBest">0</strong></div>
+          <div class="stat-box"><span>Monedas</span><strong id="menuCoins">0</strong></div>
+        </div>
+        <button id="btnDaily" class="btn secondary">🎁 Bono Diario (+100 🪙)</button>
+        <button id="btnPlay" class="btn primary big">▶ JUGAR</button>
+        <div class="row-btns">
+          <button id="btnUpgrades" class="btn secondary">⚡ Mejoras</button>
+          <button id="btnShop" class="btn secondary">🛒 Tienda / Skins</button>
+        </div>
+        <button id="btnMute" class="btn ghost">🔊 Sonido: Activado</button>
+      </div>
+    </div>
+
+    <div id="levelUpScreen" class="overlay hidden">
+      <div class="panel">
+        <h2>⬆️ ¡SUBISTE DE NIVEL!</h2>
+        <div id="cardsContainer" class="cards-list"></div>
+      </div>
+    </div>
+
+    <div id="pauseScreen" class="overlay hidden">
+      <div class="panel">
+        <h2>⏸️ PAUSA</h2>
+        <button id="btnResume" class="btn primary">▶ Continuar</button>
+        <button id="btnQuit" class="btn secondary">🏠 Salir al Menú</button>
+      </div>
+    </div>
+
+    <div id="gameOverScreen" class="overlay hidden">
+      <div class="panel">
+        <h2 class="danger-text">💥 NÚCLEO DESTRUIDO</h2>
+        <div class="stats-grid">
+          <div class="stat-box"><span>Puntaje</span><strong id="overScore">0</strong></div>
+          <div class="stat-box"><span>Monedas</span><strong id="overCoins">0</strong></div>
+        </div>
+        <p id="overRecordMsg" class="subtitle"></p>
+        <button id="btnRevive" class="btn accent">🎬 REVIVIR (Anuncio)</button>
+        <button id="btnDoubleCoins" class="btn gold">🎬 2X MONEDAS (Anuncio)</button>
+        <button id="btnRetry" class="btn primary">🔄 REINTENTAR</button>
+        <button id="btnOverMenu" class="btn ghost">🏠 Menú Principal</button>
+      </div>
+    </div>
+
+    <div id="upgradesScreen" class="overlay hidden">
+      <div class="panel">
+        <h2>⚡ MEJORAS</h2>
+        <p class="subtitle">Monedas: <strong id="upgCoins">0</strong> 🪙</p>
+        <div id="upgradesList" class="shop-list"></div>
+        <button class="btn secondary close-modal">← Volver</button>
+      </div>
+    </div>
+
+    <div id="shopScreen" class="overlay hidden">
+      <div class="panel">
+        <h2>🛒 TIENDA Y SKINS</h2>
+        <p class="subtitle">Monedas: <strong id="shopCoins">0</strong> 🪙</p>
+        <button id="iapNoAds" class="btn accent small">🚫 Quitar Anuncios ($1.99)</button>
+        <button id="iapCoins" class="btn gold small">💰 +500 Monedas ($0.99)</button>
+        <button id="iapStarter" class="btn primary small">👑 Pack Inicial: 1000 🪙 + Skin Solar</button>
+        <div id="skinsList" class="skins-grid"></div>
+        <button class="btn secondary close-modal">← Volver</button>
+      </div>
+    </div>
+
+    <div id="adModal" class="overlay hidden">
+      <div class="panel">
+        <h3 id="adTitle">📺 Anuncio...</h3>
+        <div id="adTimer" class="timer-circle">3</div>
+        <button id="btnCancelAd" class="btn ghost small">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BALANCE = {
+      baseHp: 3,
+      baseFireRate: 0.28,
+      baseDamage: 12,
+      bulletSpeed: 560,
+      feverDuration: 6,
+      feverChargePerKill: 15,
+      interstitialCooldownMs: 90000,
+      skins: [
+        { id: "cyan", name: "Núcleo Cian", color: "#38bdf8", cost: 0 },
+        { id: "emerald", name: "Pulso Verde", color: "#10b981", cost: 150 },
+        { id: "magenta", name: "Neón Furia", color: "#ec4899", cost: 350 },
+        { id: "solar", name: "Núcleo Solar", color: "#f59e0b", cost: 9999, exclusive: true }
+      ]
+    };
+
+    const STORAGE_KEY = "fiebre_nucleo_allinone_v1";
+    const defaults = {
+      bestScore: 0,
+      coins: 100,
+      upgrades: { damage: 1, fireRate: 1, greed: 1 },
+      unlockedSkins: ["cyan"],
+      equippedSkin: "cyan",
+      noAds: false,
+      starterPack: false,
+      lastDaily: "",
+      lastInterstitial: 0
+    };
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaults);
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaults,
+          ...parsed,
+          upgrades: { ...defaults.upgrades, ...(parsed.upgrades || {}) }
+        };
+      } catch {
+        return structuredClone(defaults);
+      }
+    }
+
+    let saveData = loadSave();
+    function persistSave() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch {}
+    }
+
+    let audioCtx = null;
+    let isMuted = false;
+    function playTone(freq, type = "sine", duration = 0.07, vol = 0.07) {
+      if (isMuted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+
+    const MonetizationService = {
+      timer: null,
+      runModal(title, sec, cb) {
+        const modal = document.getElementById("adModal");
+        const timerEl = document.getElementById("adTimer");
+        document.getElementById("adTitle").textContent = title;
+        modal.classList.remove("hidden");
+        let left = sec;
+        timerEl.textContent = left;
+        clearInterval(this.timer);
+        this.timer = setInterval(() => {
+          left--;
+          timerEl.textContent = left;
+          if (left <= 0) {
+            clearInterval(this.timer);
+            modal.classList.add("hidden");
+            cb();
+          }
+        }, 1000);
+      },
+      cancel() {
+        clearInterval(this.timer);
+        document.getElementById("adModal").classList.add("hidden");
+      },
+      rewarded(label, cb) { this.runModal(`🎬 ${label}`, 3, cb); },
+      iap(label, cb) { this.runModal(`💳 ${label}`, 2, cb); },
+      interstitial(cb) {
+        if (saveData.noAds || Date.now() - saveData.lastInterstitial < BALANCE.interstitialCooldownMs) return cb();
+        saveData.lastInterstitial = Date.now();
+        persistSave();
+        this.runModal("📺 Anuncio entre partidas", 2, cb);
+      }
+    };
+    document.getElementById("btnCancelAd").onclick = () => MonetizationService.cancel();
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    let width = 360;
+    let height = 640;
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      width = rect.width || window.innerWidth;
+      height = rect.height || window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    let gameState = "START_MENU";
+    let run = {};
+
+    function resetRun() {
+      run = {
+        x: width / 2,
+        y: height - 95,
+        hp: BALANCE.baseHp,
+        maxHp: BALANCE.baseHp,
+        score: 0,
+        coins: 0,
+        wave: 1,
+        xp: 0,
+        xpNext: 60,
+        fever: 0,
+        feverTimer: 0,
+        combo: 0,
+        comboTimer: 0,
+        damage: BALANCE.baseDamage + (saveData.upgrades.damage - 1) * 5,
+        fireRate: Math.max(0.09, BALANCE.baseFireRate * Math.pow(0.92, saveData.upgrades.fireRate - 1)),
+        coinMult: 1 + (saveData.upgrades.greed - 1) * 0.25,
+        multiShot: 1,
+        critChance: 0.05,
+        fireTimer: 0,
+        spawnTimer: 0.5,
+        waveTimer: 0,
+        bullets: [],
+        enemies: [],
+        particles: [],
+        floatingTexts: [],
+        shake: 0,
+        revivedUsed: false,
+        doubledUsed: false
+      };
+    }
+
+    let pointerX = null;
+    canvas.addEventListener("pointerdown", (e) => { if (gameState === "PLAYING") pointerX = e.clientX; });
+    canvas.addEventListener("pointermove", (e) => {
+      if (gameState !== "PLAYING" || pointerX === null) return;
+      const dx = e.clientX - pointerX;
+      pointerX = e.clientX;
+      run.x = Math.max(24, Math.min(width - 24, run.x + dx));
+    });
+    canvas.addEventListener("pointerup", () => { pointerX = null; });
+    canvas.addEventListener("pointercancel", () => { pointerX = null; });
+
+    function spawnEnemy(isBoss = false) {
+      const wave = run.wave;
+      if (isBoss) {
+        const hp = Math.round((140 + wave * 35) * (1 + wave * 0.08));
+        run.enemies.push({
+          x: width / 2,
+          y: -45,
+          hp,
+          speed: 38,
+          radius: 38,
+          color: "#eab308",
+          hitFlash: 0,
+          isBoss: true
+        });
+        return;
+      }
+
+      const roll = Math.random();
+      let hp = Math.round((18 + wave * 9) * (1 + wave * 0.06));
+      let speed = 75 + Math.min(130, wave * 6);
+      let radius = 18;
+      let color = "#f43f5e";
+
+      if (roll > 0.78 && wave >= 2) {
+        hp = Math.round(hp * 2.2);
+        speed *= 0.62;
+        radius = 25;
+        color = "#a855f7";
+      } else if (roll > 0.52 && wave >= 2) {
+        hp = Math.round(hp * 0.7);
+        speed *= 1.45;
+        radius = 14;
+        color = "#fb923c";
+      }
+
+      run.enemies.push({
+        x: 28 + Math.random() * (width - 56),
+        y: -30,
+        hp,
+        speed,
+        radius,
+        color,
+        hitFlash: 0,
+        isBoss: false
+      });
+    }
+
+    function addParticles(x, y, color, count = 8) {
+      if (run.particles.length > 90) return;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = 60 + Math.random() * 140;
+        run.particles.push({
+          x, y,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd,
+          life: 0.35 + Math.random() * 0.2,
+          color
+        });
+      }
+    }
+
+    function addFloatText(x, y, text, color = "#fff") {
+      if (run.floatingTexts.length > 25) run.floatingTexts.shift();
+      run.floatingTexts.push({ x, y, text, color, life: 0.65 });
+    }
+
+    function triggerLevelUp() {
+      gameState = "LEVEL_UP";
+      const opts = [
+        { title: "⚡ Cadencia +18%", desc: "Dispara más rápido", fn: () => { run.fireRate *= 0.82; } },
+        { title: "💥 Daño +30%", desc: "Más daño por impacto", fn: () => { run.damage = Math.round(run.damage * 1.3); } },
+        { title: "🔱 Disparo Extra", desc: "+1 proyectil simultáneo", fn: () => { run.multiShot = Math.min(4, run.multiShot + 1); } },
+        { title: "🎯 Crítico +15%", desc: "Probabilidad de daño doble", fn: () => { run.critChance = Math.min(0.75, run.critChance + 0.15); } },
+        { title: "❤️ Reparar Núcleo", desc: "Recupera +1 de vida", fn: () => { run.hp = Math.min(run.maxHp + 1, run.hp + 1); } }
+      ].sort(() => Math.random() - 0.5).slice(0, 3);
+
+      const box = document.getElementById("cardsContainer");
+      box.innerHTML = "";
+      opts.forEach((o) => {
+        const el = document.createElement("div");
+        el.className = "card-item";
+        el.innerHTML = `<strong>${o.title}</strong><span class="subtitle">${o.desc}</span>`;
+        el.onclick = () => {
+          o.fn();
+          playTone(520, "triangle", 0.14);
+          document.getElementById("levelUpScreen").classList.add("hidden");
+          gameState = "PLAYING";
+        };
+        box.appendChild(el);
+      });
+      document.getElementById("levelUpScreen").classList.remove("hidden");
+    }
+
+    function handleGameOver() {
+      gameState = "GAME_OVER";
+      playTone(130, "sawtooth", 0.35, 0.12);
+      if (run.score > saveData.bestScore) saveData.bestScore = run.score;
+      saveData.coins += run.coins;
+      persistSave();
+
+      MonetizationService.interstitial(() => {
+        document.getElementById("hud").classList.add("hidden");
+        document.getElementById("overScore").textContent = run.score;
+        document.getElementById("overCoins").textContent = `+${run.coins}`;
+        const diff = saveData.bestScore - run.score;
+        document.getElementById("overRecordMsg").textContent =
+          diff === 0 ? "🏆 ¡NUEVO RÉCORD!" : `Te faltaron ${diff} pts para tu récord (${saveData.bestScore})`;
+        document.getElementById("btnRevive").disabled = run.revivedUsed;
+        document.getElementById("btnDoubleCoins").disabled = run.doubledUsed || run.coins === 0;
+        document.getElementById("gameOverScreen").classList.remove("hidden");
+      });
+    }
+
+    function update(dt) {
+      if (gameState !== "PLAYING") return;
+
+      run.waveTimer += dt;
+      if (run.waveTimer >= 15) {
+        run.waveTimer = 0;
+        run.wave++;
+        addFloatText(width / 2, height * 0.35, `¡OLEADA ${run.wave}!`, "#38bdf8");
+        if (run.wave % 5 === 0) {
+          spawnEnemy(true);
+          addFloatText(width / 2, height * 0.42, "⚠️ ¡MINI-JEFE!", "#eab308");
+        }
+      }
+
+      if (run.feverTimer > 0) {
+        run.feverTimer -= dt;
+        if (run.feverTimer <= 0) run.fever = 0;
+      }
+      if (run.comboTimer > 0) {
+        run.comboTimer -= dt;
+        if (run.comboTimer <= 0) run.combo = 0;
+      }
+      if (run.shake > 0) run.shake = Math.max(0, run.shake - dt * 25);
+
+      const isFever = run.feverTimer > 0;
+      run.fireTimer -= dt;
+      if (run.fireTimer <= 0) {
+        run.fireTimer = isFever ? run.fireRate * 0.55 : run.fireRate;
+        for (let i = 0; i < run.multiShot; i++) {
+          const offset = (i - (run.multiShot - 1) / 2) * 14;
+          run.bullets.push({ x: run.x + offset, y: run.y - 20 });
+        }
+        playTone(isFever ? 640 : 440 + Math.min(180, run.combo * 8), "sine", 0.04, 0.03);
+      }
+
+      run.spawnTimer -= dt;
+      if (run.spawnTimer <= 0) {
+        spawnEnemy(false);
+        run.spawnTimer = Math.max(0.35, 1.1 - run.wave * 0.05);
+      }
+
+      for (let i = run.bullets.length - 1; i >= 0; i--) {
+        run.bullets[i].y -= BALANCE.bulletSpeed * dt;
+        if (run.bullets[i].y < -20) run.bullets.splice(i, 1);
+      }
+
+      for (let i = run.enemies.length - 1; i >= 0; i--) {
+        const e = run.enemies[i];
+        e.y += e.speed * dt;
+        if (e.hitFlash > 0) e.hitFlash -= dt;
+
+        for (let j = run.bullets.length - 1; j >= 0; j--) {
+          const b = run.bullets[j];
+          if (Math.hypot(e.x - b.x, e.y - b.y) < e.radius + 6) {
+            run.bullets.splice(j, 1);
+            const isCrit = Math.random() < run.critChance;
+            const dmg = isCrit ? run.damage * 2 : run.damage;
+            e.hp -= dmg;
+            e.hitFlash = 0.06;
+            addFloatText(e.x, e.y - 10, isCrit ? `💥${dmg}` : `${dmg}`, isCrit ? "#fbbf24" : "#fff");
+
+            if (e.hp <= 0) {
+              run.enemies.splice(i, 1);
+              run.combo++;
+              run.comboTimer = 2.2;
+              const mult = isFever ? 2 : 1;
+              const bonus = e.isBoss ? 5 : 1;
+              run.score += (10 + run.wave * 2) * mult * bonus;
+              run.coins += Math.max(1, Math.round(2 * run.coinMult * mult * bonus));
+              run.xp += 15 * bonus;
+
+              if (!isFever) {
+                run.fever = Math.min(100, run.fever + BALANCE.feverChargePerKill);
+                if (run.fever >= 100) {
+                  run.feverTimer = BALANCE.feverDuration;
+                  playTone(780, "triangle", 0.25, 0.1);
+                }
+              }
+
+              addParticles(e.x, e.y, e.color, e.isBoss ? 22 : 10);
+              playTone(250, "square", 0.06, 0.05);
+
+              if (run.xp >= run.xpNext) {
+                run.xp = 0;
+                run.xpNext = Math.round(run.xpNext * 1.35);
+                triggerLevelUp();
+                return;
+              }
+            }
+            break;
+          }
+        }
+
+        if (run.enemies[i] && run.enemies[i].y > height - 45) {
+          const hitBoss = run.enemies[i].isBoss;
+          run.enemies.splice(i, 1);
+          run.hp -= hitBoss ? 2 : 1;
+          run.shake = 8;
+          playTone(110, "sawtooth", 0.2, 0.1);
+          if (run.hp <= 0) { handleGameOver(); return; }
+        }
+      }
+
+      for (let i = run.particles.length - 1; i >= 0; i--) {
+        const p = run.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) run.particles.splice(i, 1);
+      }
+      for (let i = run.floatingTexts.length - 1; i >= 0; i--) {
+        const t = run.floatingTexts[i];
+        t.y -= 35 * dt;
+        t.life -= dt;
+        if (t.life <= 0) run.floatingTexts.splice(i, 1);
+      }
+
+      document.getElementById("hudHp").textContent = run.hp;
+      document.getElementById("hudWave").textContent = run.wave;
+      document.getElementById("hudCoins").textContent = run.coins;
+      document.getElementById("hudScore").textContent = `${run.score} pts`;
+      document.getElementById("xpBar").style.width = `${Math.min(100, (run.xp / run.xpNext) * 100)}%`;
+      document.getElementById("feverBar").style.width = `${isFever ? (run.feverTimer / BALANCE.feverDuration) * 100 : run.fever}%`;
+      document.getElementById("feverBadge").classList.toggle("hidden", !isFever);
+    }
+
+    function draw() {
+      ctx.save();
+      if (run.shake > 0 && gameState === "PLAYING") {
+        ctx.translate((Math.random() - 0.5) * run.shake, (Math.random() - 0.5) * run.shake);
+      }
+
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, height - 45);
+      ctx.lineTo(width, height - 45);
+      ctx.stroke();
+
+      if (gameState !== "START_MENU") {
+        const skinObj = BALANCE.skins.find(s => s.id === saveData.equippedSkin) || BALANCE.skins[0];
+        const color = run.feverTimer > 0 ? "#fbbf24" : skinObj.color;
+
+        ctx.fillStyle = color;
+        for (const b of run.bullets) {
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(run.x, run.y, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        for (const e of run.enemies) {
+          ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 12px system-ui";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(e.hp, e.x, e.y);
+        }
+
+        for (const p of run.particles) {
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = Math.max(0, p.life * 2);
+          ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+        }
+        ctx.globalAlpha = 1;
+
+        for (const t of run.floatingTexts) {
+          ctx.fillStyle = t.color;
+          ctx.font = "bold 13px system-ui";
+          ctx.textAlign = "center";
+          ctx.fillText(t.text, t.x, t.y);
+        }
+      }
+      ctx.restore();
+    }
+
+    function refreshMenu() {
+      document.getElementById("menuBest").textContent = saveData.bestScore;
+      document.getElementById("menuCoins").textContent = saveData.coins;
+      const today = new Date().toDateString();
+      const btnDaily = document.getElementById("btnDaily");
+      btnDaily.disabled = saveData.lastDaily === today;
+      btnDaily.textContent = saveData.lastDaily === today ? "✅ Bono Diario Reclamado" : "🎁 Bono Diario (+100 🪙)";
+    }
+
+    function renderUpgrades() {
+      document.getElementById("upgCoins").textContent = saveData.coins;
+      const list = document.getElementById("upgradesList");
+      list.innerHTML = "";
+      [
+        { k: "damage", n: "Daño Base", d: "+5 daño" },
+        { k: "fireRate", n: "Cadencia", d: "+8% velocidad" },
+        { k: "greed", n: "Codicia", d: "+25% monedas" }
+      ].forEach((u) => {
+        const lvl = saveData.upgrades[u.k];
+        const cost = lvl * 75;
+        const row = document.createElement("div");
+        row.className = "shop-row";
+        row.innerHTML = `<div><strong>${u.n} (Nv.${lvl})</strong><div class="subtitle">${u.d}</div></div><button class="btn primary small" ${saveData.coins < cost ? "disabled" : ""}>${cost} 🪙</button>`;
+        row.querySelector("button").onclick = () => {
+          if (saveData.coins >= cost) {
+            saveData.coins -= cost;
+            saveData.upgrades[u.k]++;
+            persistSave();
+            renderUpgrades();
+          }
+        };
+        list.appendChild(row);
+      });
+    }
+
+    function renderShop() {
+      document.getElementById("shopCoins").textContent = saveData.coins;
+      const btnNoAds = document.getElementById("iapNoAds");
+      btnNoAds.disabled = saveData.noAds;
+      btnNoAds.textContent = saveData.noAds ? "✅ Sin Anuncios (Comprado)" : "🚫 Quitar Anuncios ($1.99)";
+
+      const btnStarter = document.getElementById("iapStarter");
+      btnStarter.disabled = saveData.starterPack;
+      btnStarter.textContent = saveData.starterPack ? "✅ Pack Inicial (Comprado)" : "👑 Pack Inicial: 1000 🪙 + Skin Solar";
+
+      const grid = document.getElementById("skinsList");
+      grid.innerHTML = "";
+      BALANCE.skins.forEach((skin) => {
+        const unlocked = saveData.unlockedSkins.includes(skin.id);
+        const equipped = saveData.equippedSkin === skin.id;
+        const card = document.createElement("div");
+        card.className = `skin-card ${equipped ? "equipped" : ""}`;
+        const label = equipped ? "Equipada" : unlocked ? "Equipar" : skin.exclusive ? "Pack Inicial" : `${skin.cost} 🪙`;
+        card.innerHTML = `<div class="skin-dot" style="background:${skin.color}"></div><strong>${skin.name}</strong><div class="subtitle">${label}</div>`;
+        card.onclick = () => {
+          if (unlocked) {
+            saveData.equippedSkin = skin.id;
+            persistSave();
+            renderShop();
+          } else if (!skin.exclusive && saveData.coins >= skin.cost) {
+            saveData.coins -= skin.cost;
+            saveData.unlockedSkins.push(skin.id);
+            saveData.equippedSkin = skin.id;
+            persistSave();
+            renderShop();
+          }
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    document.getElementById("btnPlay").onclick = () => {
+      resetRun();
+      document.getElementById("menuScreen").classList.add("hidden");
+      document.getElementById("hud").classList.remove("hidden");
+      gameState = "PLAYING";
+    };
+
+    document.getElementById("btnDaily").onclick = () => {
+      const today = new Date().toDateString();
+      if (saveData.lastDaily !== today) {
+        saveData.lastDaily = today;
+        saveData.coins += 100;
+        persistSave();
+        refreshMenu();
+      }
+    };
+
+    document.getElementById("btnMute").onclick = (e) => {
+      isMuted = !isMuted;
+      e.target.textContent = isMuted ? "🔇 Sonido: Silenciado" : "🔊 Sonido: Activado";
+    };
+
+    document.getElementById("btnPause").onclick = () => {
+      if (gameState === "PLAYING") {
+        gameState = "PAUSED";
+        document.getElementById("pauseScreen").classList.remove("hidden");
+      }
+    };
+    document.getElementById("btnResume").onclick = () => {
+      document.getElementById("pauseScreen").classList.add("hidden");
+      gameState = "PLAYING";
+    };
+    document.getElementById("btnQuit").onclick = () => {
+      document.getElementById("pauseScreen").classList.add("hidden");
+      document.getElementById("hud").classList.add("hidden");
+      refreshMenu();
+      document.getElementById("menuScreen").classList.remove("hidden");
+      gameState = "START_MENU";
+    };
+
+    document.getElementById("btnRetry").onclick = () => {
+      document.getElementById("gameOverScreen").classList.add("hidden");
+      resetRun();
+      document.getElementById("hud").classList.remove("hidden");
+      gameState = "PLAYING";
+    };
+    document.getElementById("btnOverMenu").onclick = () => {
+      document.getElementById("gameOverScreen").classList.add("hidden");
+      refreshMenu();
+      document.getElementById("menuScreen").classList.remove("hidden");
+      gameState = "START_MENU";
+    };
+
+    document.getElementById("btnRevive").onclick = () => {
+      if (run.revivedUsed) return;
+      MonetizationService.rewarded("Revivir partida", () => {
+        run.revivedUsed = true;
+        run.hp = 2;
+        run.enemies = [];
+        document.getElementById("gameOverScreen").classList.add("hidden");
+        document.getElementById("hud").classList.remove("hidden");
+        gameState = "PLAYING";
+      });
+    };
+
+    document.getElementById("btnDoubleCoins").onclick = () => {
+      if (run.doubledUsed) return;
+      MonetizationService.rewarded("Duplicar monedas", () => {
+        run.doubledUsed = true;
+        saveData.coins += run.coins;
+        run.coins *= 2;
+        persistSave();
+        document.getElementById("overCoins").textContent = `+${run.coins}`;
+        document.getElementById("btnDoubleCoins").disabled = true;
+      });
+    };
+
+    document.getElementById("btnUpgrades").onclick = () => {
+      renderUpgrades();
+      document.getElementById("upgradesScreen").classList.remove("hidden");
+    };
+    document.getElementById("btnShop").onclick = () => {
+      renderShop();
+      document.getElementById("shopScreen").classList.remove("hidden");
+    };
+    document.querySelectorAll(".close-modal").forEach((b) => {
+      b.onclick = () => {
+        document.getElementById("upgradesScreen").classList.add("hidden");
+        document.getElementById("shopScreen").classList.add("hidden");
+        refreshMenu();
+      };
+    });
+
+    document.getElementById("iapNoAds").onclick = () => {
+      MonetizationService.iap("Quitar Anuncios", () => {
+        saveData.noAds = true;
+        persistSave();
+        renderShop();
+      });
+    };
+    document.getElementById("iapCoins").onclick = () => {
+      MonetizationService.iap("+500 Monedas", () => {
+        saveData.coins += 500;
+        persistSave();
+        renderShop();
+      });
+    };
+    document.getElementById("iapStarter").onclick = () => {
+      MonetizationService.iap("Pack Inicial", () => {
+        saveData.starterPack = true;
+        saveData.coins += 1000;
+        if (!saveData.unlockedSkins.includes("solar")) saveData.unlockedSkins.push("solar");
+        saveData.equippedSkin = "solar";
+        persistSave();
+        renderShop();
+      });
+    };
+
+    refreshMenu();
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
